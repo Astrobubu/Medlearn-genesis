@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/use-mock-auth';
 import { DocumentCard } from '@/components/staff/document-card';
 import { getAssignmentsForStaff as getMockAssignments, getDocumentById as getMockDocument } from '@/lib/mock-data';
 import { getStaffAssignments } from '@/lib/assignment-store';
-import { getDocumentById } from '@/lib/document-store';
+import { getDocumentById, StoredDocument } from '@/lib/document-store';
 
 export default function StaffPortal() {
   const { user } = useAuth();
@@ -73,9 +73,10 @@ export default function StaffPortal() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {sortedAssignments.map((assignment) => {
             // Try real storage first, fallback to mock
-            let document = getDocumentById(assignment.documentId);
+            let document: StoredDocument | null = getDocumentById(assignment.documentId);
             if (!document) {
-              document = getMockDocument(assignment.documentId);
+              const mockDoc = getMockDocument(assignment.documentId);
+              document = mockDoc ? (mockDoc as StoredDocument) : null;
             }
             if (!document) return null;
             

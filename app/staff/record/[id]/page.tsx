@@ -3,8 +3,8 @@
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAssignmentById as getMockAssignment, getDocumentById as getMockDocument } from '@/lib/mock-data';
-import { getAssignmentById, updateAssignmentStatus } from '@/lib/assignment-store';
-import { getDocumentById } from '@/lib/document-store';
+import { getAssignmentById, updateAssignmentStatus, StoredAssignment } from '@/lib/assignment-store';
+import { getDocumentById, StoredDocument } from '@/lib/document-store';
 import { VoiceRecorder } from '@/components/staff/voice-recorder';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
@@ -17,14 +17,17 @@ export default function RecordPage({ params }: { params: Promise<{ id: string }>
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Try real storage first, fallback to mock
-  let assignment = getAssignmentById(id);
-  let document = assignment ? getDocumentById(assignment.documentId) : null;
+  let assignment: StoredAssignment | null = getAssignmentById(id);
+  let document: StoredDocument | null = assignment ? getDocumentById(assignment.documentId) : null;
   
   if (!assignment) {
-    assignment = getMockAssignment(id);
-    document = assignment ? getMockDocument(assignment.documentId) : null;
+    const mockAssignment = getMockAssignment(id);
+    assignment = mockAssignment ? (mockAssignment as StoredAssignment) : null;
+    const mockDoc = assignment ? getMockDocument(assignment.documentId) : null;
+    document = mockDoc ? (mockDoc as StoredDocument) : null;
   } else if (!document && assignment) {
-    document = getMockDocument(assignment.documentId);
+    const mockDoc = getMockDocument(assignment.documentId);
+    document = mockDoc ? (mockDoc as StoredDocument) : null;
   }
 
   const handleSubmitRecording = async (audioBlob: Blob, duration: number) => {

@@ -1,12 +1,13 @@
 'use client';
 
 import { Document } from '@/types';
+import { StoredDocument } from '@/lib/document-store';
 import { Card, CardContent } from '@/components/ui/card';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 interface DocumentViewerProps {
-  document: Document;
+  document: Document | StoredDocument;
 }
 
 export function DocumentViewer({ document }: DocumentViewerProps) {
@@ -66,7 +67,7 @@ export function DocumentViewer({ document }: DocumentViewerProps) {
               th: ({node, ...props}) => <th className="text-foreground" {...props} />,
             }}
           >
-            {document.content || document.markdown || ''}
+            {document.content || ('markdown' in document ? document.markdown : '') || ''}
           </ReactMarkdown>
         </div>
       </CardContent>

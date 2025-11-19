@@ -3,8 +3,8 @@
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAssignmentById as getMockAssignment, getDocumentById as getMockDocument } from '@/lib/mock-data';
-import { getAssignmentById, updateAssignmentStatus } from '@/lib/assignment-store';
-import { getDocumentById } from '@/lib/document-store';
+import { getAssignmentById, updateAssignmentStatus, StoredAssignment } from '@/lib/assignment-store';
+import { getDocumentById, StoredDocument } from '@/lib/document-store';
 import { DocumentViewer } from '@/components/staff/document-viewer';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Mic } from 'lucide-react';
@@ -15,16 +15,19 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
   const router = useRouter();
 
   // Try real storage first, fallback to mock
-  let assignment = getAssignmentById(id);
-  let document = assignment ? getDocumentById(assignment.documentId) : null;
+  let assignment: StoredAssignment | null = getAssignmentById(id);
+  let document: StoredDocument | null = assignment ? getDocumentById(assignment.documentId) : null;
   
   // Fallback to mock if not found
   if (!assignment) {
-    assignment = getMockAssignment(id);
-    document = assignment ? getMockDocument(assignment.documentId) : null;
+    const mockAssignment = getMockAssignment(id);
+    assignment = mockAssignment ? (mockAssignment as StoredAssignment) : null;
+    const mockDoc = assignment ? getMockDocument(assignment.documentId) : null;
+    document = mockDoc ? (mockDoc as StoredDocument) : null;
   } else if (!document && assignment) {
     // If assignment exists but document not in storage, try mock
-    document = getMockDocument(assignment.documentId);
+    const mockDoc = getMockDocument(assignment.documentId);
+    document = mockDoc ? (mockDoc as StoredDocument) : null;
   }
 
   useEffect(() => {
