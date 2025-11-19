@@ -2,10 +2,12 @@
 
 import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAssignmentById, getDocumentById } from '@/lib/mock-data';
+import { getAssignmentById as getMockAssignment, getDocumentById as getMockDocument } from '@/lib/mock-data';
+import { getAssignmentById, updateAssignmentStatus } from '@/lib/assignment-store';
+import { getDocumentById } from '@/lib/document-store';
 import { VoiceRecorder } from '@/components/staff/voice-recorder';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { mockSubmitRecording } from '@/lib/mock-api';
 import { toast } from 'sonner';
 
@@ -14,8 +16,16 @@ export default function RecordPage({ params }: { params: Promise<{ id: string }>
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const assignment = getAssignmentById(id);
-  const document = assignment ? getDocumentById(assignment.documentId) : null;
+  // Try real storage first, fallback to mock
+  let assignment = getAssignmentById(id);
+  let document = assignment ? getDocumentById(assignment.documentId) : null;
+  
+  if (!assignment) {
+    assignment = getMockAssignment(id);
+    document = assignment ? getMockDocument(assignment.documentId) : null;
+  } else if (!document && assignment) {
+    document = getMockDocument(assignment.documentId);
+  }
 
   const handleSubmitRecording = async (audioBlob: Blob, duration: number) => {
     if (!assignment) return;
@@ -23,16 +33,87 @@ export default function RecordPage({ params }: { params: Promise<{ id: string }>
     setIsSubmitting(true);
 
     try {
-      // Submit to mock AI for grading
-      const result = await mockSubmitRecording(assignment.id, audioBlob, duration);
+      // Real API: Transcribe audio using OpenAI Whisper
+      toast.loading('Step 1/2: Transcribing your audio...', { id: 'submit' });
       
-      toast.success('Recording submitted successfully!');
+      // Determine file extension from blob type
+      let extension = '.webm';
+      if (audioBlob.type.includes('webm')) {
+        extension = '.webm';
+      } else if (audioBlob.type.includes('mp4')) {
+        extension = '.m4a';
+      } else if (audioBlob.type.includes('wav')) {
+        extension = '.wav';
+      } else if (audioBlob.type.includes('ogg')) {
+        extension = '.ogg';
+      }
+      
+      console.log('📤 Uploading audio:', {
+        type: audioBlob.type,
+        size: audioBlob.size,
+        extension: extension
+      });
+      
+      const { transcribeAudio } = await import('@/lib/api');
+      const { transcription } = await transcribeAudio(audioBlob, `staff-summary${extension}`);
+      
+      console.log('✅ Transcription received:', transcription);
+      console.log('📊 Audio duration:', duration, 'seconds');
+      console.log('📝 Transcription length:', transcription.length, 'characters');
+      
+      toast.loading('Step 2/3: Assessing comprehension...', { id: 'submit' });
+      
+      // Step 2: Run comprehension assessment
+      const { assessComprehension } = await import('@/lib/api');
+      
+      // Get the document markdown content
+      const documentContent = document?.content || '';
+      
+      console.log('📄 Document content length:', documentContent.length, 'characters');
+      console.log('🎯 Pass threshold:', assignment.passThreshold / 100);
+      
+      const comprehensionResults = await assessComprehension(
+        documentContent,
+        transcription,
+        assignment.passThreshold / 100 // Convert 70 to 0.7
+      );
+      
+      console.log('✅ Comprehension results:', comprehensionResults);
+      
+      toast.loading('Step 3/3: Saving results...', { id: 'submit' });
+      
+      // Update assignment with real results
+      updateAssignmentStatus(assignment.id, comprehensionResults.passed ? 'passed' : 'failed', {
+        transcript: transcription,
+        score: Math.round(comprehensionResults.comprehension_score * 100),
+        attempts: assignment.attempts + 1,
+        completedAt: comprehensionResults.passed ? new Date() : undefined,
+        comprehensionResults: comprehensionResults
+      });
+      
+      toast.success(`Assessment complete! Score: ${comprehensionResults.score_percentage}`, { id: 'submit' });
       
       // Redirect to results page
-      router.push(`/staff/results/${assignment.id}`);
+      setTimeout(() => {
+        router.push(`/staff/results/${assignment.id}`);
+      }, 500);
+      
     } catch (error) {
-      toast.error('Failed to submit recording. Please try again.');
-      console.error('Submission error:', error);
+      console.error('❌ Submission error:', error);
+      
+      const errorMessage = (error as Error).message;
+      let userMessage = 'Failed to submit recording: ' + errorMessage;
+      
+      // Provide more helpful error messages
+      if (errorMessage.includes('network') || errorMessage.includes('fetch')) {
+        userMessage = 'Network error. Please check your connection and try again.';
+      } else if (errorMessage.includes('timeout')) {
+        userMessage = 'Request timed out. The audio file may be too large or the server is busy.';
+      } else if (errorMessage.includes('API key')) {
+        userMessage = 'Server configuration error. Please contact your administrator.';
+      }
+      
+      toast.error(userMessage, { id: 'submit' });
       setIsSubmitting(false);
     }
   };
@@ -79,17 +160,7 @@ export default function RecordPage({ params }: { params: Promise<{ id: string }>
       </div>
 
       {/* Voice Recorder */}
-      {isSubmitting ? (
-        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-          <Loader2 className="h-12 w-12 animate-spin text-primary" />
-          <p className="text-lg font-medium">Analyzing your summary...</p>
-          <p className="text-sm text-muted-foreground">
-            This may take a few moments
-          </p>
-        </div>
-      ) : (
-        <VoiceRecorder onSubmit={handleSubmitRecording} isSubmitting={isSubmitting} />
-      )}
+      <VoiceRecorder onSubmit={handleSubmitRecording} isSubmitting={isSubmitting} />
     </div>
   );
 }

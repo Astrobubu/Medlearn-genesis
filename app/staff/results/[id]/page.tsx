@@ -2,7 +2,9 @@
 
 import { use } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAssignmentById, getDocumentById } from '@/lib/mock-data';
+import { getAssignmentById as getMockAssignment, getDocumentById as getMockDocument } from '@/lib/mock-data';
+import { getAssignmentById } from '@/lib/assignment-store';
+import { getDocumentById } from '@/lib/document-store';
 import { ResultsDisplay } from '@/components/staff/results-display';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft } from 'lucide-react';
@@ -11,8 +13,16 @@ export default function ResultsPage({ params }: { params: Promise<{ id: string }
   const { id } = use(params);
   const router = useRouter();
 
-  const assignment = getAssignmentById(id);
-  const document = assignment ? getDocumentById(assignment.documentId) : null;
+  // Try real storage first, fallback to mock
+  let assignment = getAssignmentById(id);
+  let document = assignment ? getDocumentById(assignment.documentId) : null;
+  
+  if (!assignment) {
+    assignment = getMockAssignment(id);
+    document = assignment ? getMockDocument(assignment.documentId) : null;
+  } else if (!document && assignment) {
+    document = getMockDocument(assignment.documentId);
+  }
 
   if (!assignment || !document) {
     return (

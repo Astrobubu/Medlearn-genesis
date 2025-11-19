@@ -2,49 +2,43 @@
 
 import { use, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAssignmentById, getDocumentById } from '@/lib/mock-data';
+import { getAssignmentById as getMockAssignment, getDocumentById as getMockDocument } from '@/lib/mock-data';
+import { getAssignmentById, updateAssignmentStatus } from '@/lib/assignment-store';
+import { getDocumentById } from '@/lib/document-store';
 import { DocumentViewer } from '@/components/staff/document-viewer';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { ArrowLeft, Mic } from 'lucide-react';
-import { mockUpdateAssignmentStatus } from '@/lib/mock-api';
 import { toast } from 'sonner';
 
 export default function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const [readingProgress, setReadingProgress] = useState(0);
-  const [canProceed, setCanProceed] = useState(false);
 
-  const assignment = getAssignmentById(id);
-  const document = assignment ? getDocumentById(assignment.documentId) : null;
+  // Try real storage first, fallback to mock
+  let assignment = getAssignmentById(id);
+  let document = assignment ? getDocumentById(assignment.documentId) : null;
+  
+  // Fallback to mock if not found
+  if (!assignment) {
+    assignment = getMockAssignment(id);
+    document = assignment ? getMockDocument(assignment.documentId) : null;
+  } else if (!document && assignment) {
+    // If assignment exists but document not in storage, try mock
+    document = getMockDocument(assignment.documentId);
+  }
 
   useEffect(() => {
     // Update assignment status to 'reading' if not started
     if (assignment && assignment.status === 'not_started') {
-      mockUpdateAssignmentStatus(assignment.id, 'reading');
+      updateAssignmentStatus(assignment.id, 'reading');
     }
-
-    // Simulate reading progress
-    const interval = setInterval(() => {
-      setReadingProgress((prev) => {
-        if (prev >= 100) {
-          setCanProceed(true);
-          clearInterval(interval);
-          return 100;
-        }
-        return prev + 10;
-      });
-    }, 3000); // Increment every 3 seconds
-
-    return () => clearInterval(interval);
   }, [assignment]);
 
   const handleProceedToRecording = async () => {
     if (!assignment) return;
 
     try {
-      await mockUpdateAssignmentStatus(assignment.id, 'reading');
+      updateAssignmentStatus(assignment.id, 'reading');
       router.push(`/staff/record/${assignment.id}`);
     } catch (error) {
       toast.error('Failed to proceed. Please try again.');
@@ -91,20 +85,6 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         </p>
       </div>
 
-      {/* Reading Progress */}
-      <div className="space-y-2">
-        <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">Reading Progress</span>
-          <span className="font-semibold">{readingProgress}%</span>
-        </div>
-        <Progress value={readingProgress} className="h-2" />
-        {!canProceed && (
-          <p className="text-xs text-muted-foreground">
-            Please read through the entire document (progress will auto-advance)
-          </p>
-        )}
-      </div>
-
       {/* Document Content */}
       <DocumentViewer document={document} />
 
@@ -113,7 +93,6 @@ export default function DocumentPage({ params }: { params: Promise<{ id: string 
         <Button
           size="lg"
           className="w-full"
-          disabled={!canProceed}
           onClick={handleProceedToRecording}
         >
           <Mic className="h-5 w-5 mr-2" />

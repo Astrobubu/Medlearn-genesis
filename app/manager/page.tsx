@@ -4,15 +4,19 @@ import { useEffect, useState } from 'react';
 import { StatsCards } from '@/components/manager/stats-cards';
 import { StaffTable } from '@/components/manager/staff-table';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Plus, Upload } from 'lucide-react';
 import { mockGetDashboardStats } from '@/lib/mock-api';
 import { DashboardStats } from '@/types';
 import { useAuth } from '@/hooks/use-mock-auth';
+import { UploadDocumentDialog } from '@/components/manager/upload-document-dialog';
+import { AssignDocumentDialog } from '@/components/manager/assign-document-dialog';
 
 export default function ManagerDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
 
   useEffect(() => {
     const fetchStats = async () => {
@@ -43,10 +47,16 @@ export default function ManagerDashboard() {
             Monitor staff training compliance and progress
           </p>
         </div>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Assign Document
-        </Button>
+        <div className="flex gap-2">
+          <Button onClick={() => setUploadDialogOpen(true)} variant="default">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload Document
+          </Button>
+          <Button onClick={() => setAssignDialogOpen(true)} variant="outline">
+            <Plus className="h-4 w-4 mr-2" />
+            Assign Document
+          </Button>
+        </div>
       </div>
 
       <StatsCards stats={stats} />
@@ -55,6 +65,16 @@ export default function ManagerDashboard() {
         <h3 className="text-xl font-semibold">Staff Overview</h3>
         <StaffTable />
       </div>
+
+      <UploadDocumentDialog 
+        open={uploadDialogOpen} 
+        onOpenChange={setUploadDialogOpen}
+      />
+
+      <AssignDocumentDialog 
+        open={assignDialogOpen} 
+        onOpenChange={setAssignDialogOpen}
+      />
     </div>
   );
 }

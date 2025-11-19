@@ -2,7 +2,9 @@
 
 import { useAuth } from '@/hooks/use-mock-auth';
 import { DocumentCard } from '@/components/staff/document-card';
-import { getAssignmentsForStaff, getDocumentById } from '@/lib/mock-data';
+import { getAssignmentsForStaff as getMockAssignments, getDocumentById as getMockDocument } from '@/lib/mock-data';
+import { getStaffAssignments } from '@/lib/assignment-store';
+import { getDocumentById } from '@/lib/document-store';
 
 export default function StaffPortal() {
   const { user } = useAuth();
@@ -11,7 +13,16 @@ export default function StaffPortal() {
     return null;
   }
 
-  const assignments = getAssignmentsForStaff(user.id);
+  // Get both real and mock assignments
+  const realAssignments = getStaffAssignments(user.id);
+  const mockAssignments = getMockAssignments(user.id);
+  
+  // Combine both (real assignments take priority)
+  const allAssignmentIds = new Set([...realAssignments.map(a => a.id), ...mockAssignments.map(a => a.id)]);
+  const assignments = Array.from(allAssignmentIds).map(id => {
+    const real = realAssignments.find(a => a.id === id);
+    return real || mockAssignments.find(a => a.id === id)!;
+  });
   
   // Sort assignments: overdue first, then by deadline
   const sortedAssignments = [...assignments].sort((a, b) => {
@@ -61,7 +72,11 @@ export default function StaffPortal() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {sortedAssignments.map((assignment) => {
-            const document = getDocumentById(assignment.documentId);
+            // Try real storage first, fallback to mock
+            let document = getDocumentById(assignment.documentId);
+            if (!document) {
+              document = getMockDocument(assignment.documentId);
+            }
             if (!document) return null;
             
             return (

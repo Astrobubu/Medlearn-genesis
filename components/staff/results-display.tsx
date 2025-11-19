@@ -97,6 +97,63 @@ export function ResultsDisplay({ assignment, documentTitle }: ResultsDisplayProp
         </p>
       </div>
 
+      {/* Comprehension Details */}
+      {(assignment as any).comprehensionResults && (
+        <div className="w-full max-w-2xl space-y-4">
+          {/* Key Points Covered */}
+          {(assignment as any).comprehensionResults.key_points_covered?.length > 0 && (
+            <Card className="bg-green-50 border-green-200">
+              <CardContent className="p-6">
+                <h3 className="font-semibold text-green-900 mb-3 flex items-center">
+                  <CheckCircle2 className="h-5 w-5 mr-2" />
+                  Key Points You Covered ({(assignment as any).comprehensionResults.key_points_covered.length})
+                </h3>
+                <ul className="space-y-2">
+                  {(assignment as any).comprehensionResults.key_points_covered.map((point: string, i: number) => (
+                    <li key={i} className="text-sm text-green-800 flex items-start">
+                      <span className="text-green-600 mr-2">✓</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Missing Points */}
+          {(assignment as any).comprehensionResults.missing_points?.length > 0 && (
+            <Card className="bg-red-50 border-red-200">
+              <CardContent className="p-6">
+                <h3 className="font-semibold text-red-900 mb-3 flex items-center">
+                  <XCircle className="h-5 w-5 mr-2" />
+                  Points to Review ({(assignment as any).comprehensionResults.missing_points.length})
+                </h3>
+                <ul className="space-y-2">
+                  {(assignment as any).comprehensionResults.missing_points.map((point: string, i: number) => (
+                    <li key={i} className="text-sm text-red-800 flex items-start">
+                      <span className="text-red-600 mr-2">✗</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Detailed Feedback */}
+          {(assignment as any).comprehensionResults.detailed_feedback && (
+            <Card className="bg-blue-50 border-blue-200">
+              <CardContent className="p-6">
+                <h3 className="font-semibold text-blue-900 mb-3">AI Feedback</h3>
+                <p className="text-sm text-blue-800 leading-relaxed">
+                  {(assignment as any).comprehensionResults.detailed_feedback}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
       {/* Transcript Card */}
       {assignment.transcript && (
         <Card className="w-full max-w-2xl">

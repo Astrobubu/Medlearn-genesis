@@ -7,53 +7,133 @@ export function useAudioRecorder() {
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const startRecording = useCallback(async () => {
     try {
-      // For mock purposes, we'll simulate recording without actually accessing the microphone
-      // In production, you would use: const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      setError(null);
       
+      // REAL audio recording - Request microphone access
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          sampleRate: 44100
+        } 
+      });
+      
+      streamRef.current = stream;
+      chunksRef.current = [];
+      
+      // Create MediaRecorder with format supported by OpenAI
+      let mimeType = 'audio/webm';
+      let mediaRecorder: MediaRecorder;
+      
+      // Try different formats in order of preference
+      if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) {
+        mimeType = 'audio/webm;codecs=opus';
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+        mimeType = 'audio/webm';
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else if (MediaRecorder.isTypeSupported('audio/mp4')) {
+        mimeType = 'audio/mp4';
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else {
+        // Fallback to default
+        mediaRecorder = new MediaRecorder(stream);
+        mimeType = 'audio/webm'; // Assume webm as default
+      }
+      
+      console.log('🎙️ Recording with mimeType:', mimeType);
+      mediaRecorderRef.current = mediaRecorder;
+      
+      // Collect audio data
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          chunksRef.current.push(event.data);
+        }
+      };
+      
+      // Handle recording stop
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: mimeType });
+        console.log('✅ Audio blob created:', {
+          type: blob.type,
+          size: blob.size,
+          sizeKB: (blob.size / 1024).toFixed(2) + ' KB'
+        });
+        setAudioBlob(blob);
+        
+        const url = URL.createObjectURL(blob);
+        setAudioUrl(url);
+        
+        // Stop all tracks
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+          streamRef.current = null;
+        }
+      };
+      
+      // Start recording
+      mediaRecorder.start();
       setIsRecording(true);
       setRecordingTime(0);
-      chunksRef.current = [];
-
+      
       // Start timer
       timerRef.current = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
-
-      // In production, you would set up MediaRecorder here
-      // For mock, we'll just simulate it
       
     } catch (error) {
       console.error('Error starting recording:', error);
+      setError('Could not access microphone. Please check permissions.');
       setIsRecording(false);
     }
   }, []);
 
   const stopRecording = useCallback(() => {
-    if (!isRecording) return;
-
-    setIsRecording(false);
+    console.log('🛑 stopRecording() called');
+    console.log('📊 mediaRecorderRef.current exists:', !!mediaRecorderRef.current);
     
-    // Clear timer
+    if (!mediaRecorderRef.current) {
+      console.log('❌ No media recorder found');
+      return;
+    }
+
+    console.log('📊 Media recorder state:', mediaRecorderRef.current.state);
+    console.log('📊 Timer exists:', !!timerRef.current);
+    
+    // Clear timer FIRST
     if (timerRef.current) {
+      console.log('⏹️ Clearing timer...');
       clearInterval(timerRef.current);
       timerRef.current = null;
     }
-
-    // Create mock audio blob
-    // In production, this would come from MediaRecorder's ondataavailable event
-    const mockAudioData = new Blob(['mock-audio-data'], { type: 'audio/webm' });
-    setAudioBlob(mockAudioData);
     
-    const url = URL.createObjectURL(mockAudioData);
-    setAudioUrl(url);
-  }, [isRecording]);
+    // Stop MediaRecorder
+    if (mediaRecorderRef.current.state === 'recording') {
+      console.log('⏹️ Stopping media recorder (state: recording)...');
+      try {
+        mediaRecorderRef.current.stop();
+        console.log('✅ Media recorder stopped successfully');
+      } catch (error) {
+        console.error('❌ Error stopping recorder:', error);
+      }
+    } else {
+      console.log('⚠️ Media recorder not in recording state:', mediaRecorderRef.current.state);
+    }
+    
+    // Update state
+    console.log('⏹️ Setting isRecording to false...');
+    setIsRecording(false);
+    
+  }, []); // Remove isRecording dependency to avoid stale closure
 
   const resetRecording = useCallback(() => {
     if (audioUrl) {
@@ -62,6 +142,7 @@ export function useAudioRecorder() {
     setAudioBlob(null);
     setAudioUrl(null);
     setRecordingTime(0);
+    setError(null);
     chunksRef.current = [];
   }, [audioUrl]);
 
@@ -70,6 +151,7 @@ export function useAudioRecorder() {
     audioBlob,
     audioUrl,
     recordingTime,
+    error,
     startRecording,
     stopRecording,
     resetRecording,

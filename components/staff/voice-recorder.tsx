@@ -3,7 +3,7 @@
 import { useAudioRecorder } from '@/hooks/use-audio-recorder';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Mic, Square, Play, RotateCcw } from 'lucide-react';
+import { Mic, Square, RotateCcw } from 'lucide-react';
 import { WaveformAnimation } from './waveform-animation';
 
 interface VoiceRecorderProps {
@@ -16,16 +16,11 @@ export function VoiceRecorder({ onSubmit, isSubmitting }: VoiceRecorderProps) {
     isRecording,
     audioBlob,
     recordingTime,
+    error,
     startRecording,
     stopRecording,
     resetRecording,
   } = useAudioRecorder();
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
 
   const handleSubmit = () => {
     if (audioBlob) {
@@ -34,75 +29,67 @@ export function VoiceRecorder({ onSubmit, isSubmitting }: VoiceRecorderProps) {
   };
 
   return (
-    <div className="flex flex-col items-center justify-center space-y-8">
-      {/* Microphone Button */}
-      <div className="relative">
-        <button
-          onClick={isRecording ? stopRecording : (audioBlob ? resetRecording : startRecording)}
-          disabled={isSubmitting}
-          className={`
-            relative w-40 h-40 rounded-full flex items-center justify-center
-            transition-all duration-300 shadow-lg
-            ${isRecording 
-              ? 'bg-red-500 hover:bg-red-600 animate-pulse' 
-              : audioBlob
-              ? 'bg-green-500 hover:bg-green-600'
-              : 'bg-gradient-to-br from-primary to-purple-600 hover:scale-105'
-            }
-            disabled:opacity-50 disabled:cursor-not-allowed
-          `}
-        >
+    <div className="flex flex-col items-center justify-center space-y-8 max-w-2xl mx-auto">
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg text-sm w-full">
+          {error}
+        </div>
+      )}
+      
+      {/* Recording Status Card */}
+      <Card className="w-full">
+        <CardContent className="p-8">
           {isRecording ? (
-            <Square className="w-16 h-16 text-white" fill="white" />
-          ) : audioBlob ? (
-            <Play className="w-16 h-16 text-white" />
-          ) : (
-            <Mic className="w-16 h-16 text-white" />
-          )}
-        </button>
-        
-        {/* Ripple effect when recording */}
-        {isRecording && (
-          <div className="absolute inset-0 rounded-full border-4 border-red-500 animate-ping opacity-75" />
-        )}
-      </div>
-
-      {/* Waveform or Status */}
-      <Card className="w-full max-w-md">
-        <CardContent className="p-6">
-          {isRecording ? (
-            <div className="space-y-4">
-              <WaveformAnimation />
+            <div className="space-y-6">
               <div className="text-center">
-                <div className="text-3xl font-bold text-primary">
-                  {formatTime(recordingTime)}
+                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-500 animate-pulse mb-4">
+                  <div className="w-6 h-6 bg-white rounded-full"></div>
                 </div>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Recording in progress...
+                <h3 className="text-xl font-semibold text-red-600">Recording...</h3>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Click "Stop Recording" when you're done
                 </p>
               </div>
+              <WaveformAnimation />
+              <Button 
+                onClick={stopRecording} 
+                size="lg" 
+                variant="destructive"
+                className="w-full"
+              >
+                <Square className="mr-2 h-5 w-5" />
+                Stop Recording
+              </Button>
             </div>
           ) : audioBlob ? (
-            <div className="text-center space-y-3">
-              <div className="text-2xl font-bold">
-                {formatTime(recordingTime)}
+            <div className="space-y-6">
+              <div className="text-center">
+                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-green-500 mb-4">
+                  <svg className="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h3 className="text-xl font-semibold text-green-600">Recording Complete!</h3>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Ready to submit your voice summary
+                </p>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Recording completed
-              </p>
-              <div className="flex gap-2 justify-center pt-2">
-                <Button
+              <div className="flex gap-3">
+                <Button 
+                  onClick={resetRecording} 
                   variant="outline"
-                  size="sm"
-                  onClick={resetRecording}
+                  size="lg"
+                  className="flex-1"
                   disabled={isSubmitting}
                 >
-                  <RotateCcw className="h-4 w-4 mr-2" />
+                  <RotateCcw className="mr-2 h-4 w-4" />
                   Re-record
                 </Button>
-                <Button
-                  size="sm"
-                  onClick={handleSubmit}
+                <Button 
+                  onClick={handleSubmit} 
+                  size="lg"
+                  className="flex-1"
                   disabled={isSubmitting}
                 >
                   Submit Summary
@@ -110,14 +97,24 @@ export function VoiceRecorder({ onSubmit, isSubmitting }: VoiceRecorderProps) {
               </div>
             </div>
           ) : (
-            <div className="text-center space-y-2">
-              <p className="font-medium">Ready to Record</p>
-              <p className="text-sm text-muted-foreground">
-                Click the microphone to start recording your summary
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Aim for 1-2 minutes
-              </p>
+            <div className="space-y-6">
+              <div className="text-center">
+                <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-primary to-purple-600 mb-4">
+                  <Mic className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-semibold">Ready to Record</h3>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Click below to start recording your voice summary
+                </p>
+              </div>
+              <Button 
+                onClick={startRecording} 
+                size="lg"
+                className="w-full"
+              >
+                <Mic className="mr-2 h-5 w-5" />
+                Start Recording
+              </Button>
             </div>
           )}
         </CardContent>
@@ -125,15 +122,29 @@ export function VoiceRecorder({ onSubmit, isSubmitting }: VoiceRecorderProps) {
 
       {/* Instructions */}
       {!isRecording && !audioBlob && (
-        <div className="text-center max-w-md space-y-2">
-          <h3 className="font-semibold">Recording Instructions</h3>
-          <ul className="text-sm text-muted-foreground space-y-1">
-            <li>• Summarize the key points from the document</li>
-            <li>• Speak clearly and at a steady pace</li>
-            <li>• Mention specific protocols or procedures</li>
-            <li>• Keep your summary between 1-2 minutes</li>
-          </ul>
-        </div>
+        <Card className="w-full bg-blue-50 border-blue-200">
+          <CardContent className="p-6">
+            <h3 className="font-semibold text-blue-900 mb-3">Recording Instructions</h3>
+            <ul className="text-sm text-blue-800 space-y-2">
+              <li className="flex items-start">
+                <span className="mr-2">•</span>
+                <span>Summarize the key points from the document</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-2">•</span>
+                <span>Speak clearly and at a steady pace</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-2">•</span>
+                <span>Mention specific protocols or procedures</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-2">•</span>
+                <span>Aim for 1-2 minutes of recording</span>
+              </li>
+            </ul>
+          </CardContent>
+        </Card>
       )}
     </div>
   );
